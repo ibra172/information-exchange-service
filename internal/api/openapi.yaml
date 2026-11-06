@@ -1,0 +1,237 @@
+openapi: 3.0.0
+info:
+  title: Information Exchange Service
+  description: API для обмена информацией об угрозах. 
+  version: 1.0.0
+
+paths:
+  /info/{md5}:
+    get:
+      summary: Получить информацию об угрозе по MD5
+      description: Возвращает полную информацию об угрозе для указанного MD5-хеша.
+      operationId: getInfoByMd5
+      parameters:
+        - name: md5
+          in: path
+          required: true
+          description: MD5-хеш файла (32 символа, шестнадцатеричные цифры)
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{32}$'
+            example: "d41d8cd98f00b204e9800998ecf8427e"
+      responses:
+        '200':
+          description: Успешный ответ с информацией об угрозе
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatResponse'
+        '404':
+          description: Угроза с указанным MD5 не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Некорректный формат MD5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Обновить информацию об угрозе по MD5
+      description: |
+        Полностью заменяет изменяемые поля существующей угрозы:
+        name и description. Если description отсутствует,
+        прежнее описание очищается.
+        MD5 и created_at сохраняются, updated_at задаётся сервером заново.
+        Если запись отсутствует, возвращается 404; новая запись не создаётся.
+      operationId: updateThreat
+      parameters:
+        - name: md5
+          in: path
+          required: true
+          description: MD5-хеш обновляемой записи
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{32}$'
+            example: "d41d8cd98f00b204e9800998ecf8427e"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatUpdateRequest'
+      responses:
+        '200':
+          description: Информация успешно обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatResponse'
+        '400':
+          description: Некорректные данные запроса или MD5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Угроза с указанным MD5 не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /info:
+    post:
+      summary: Создать новую запись об угрозе
+      description: Добавляет новую информацию об угрозе. MD5 должен быть уникальным.
+      operationId: createThreat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatCreateRequest'
+      responses:
+        '201':
+          description: Запись успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatResponse'
+        '400':
+          description: Некорректные данные запроса (например, невалидный MD5)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Угроза с таким MD5 уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    ThreatCreateRequest:
+      type: object
+      required:
+        - md5
+        - name
+      properties:
+        md5:
+          type: string
+          pattern: '^[a-fA-F0-9]{32}$'
+          description: |
+            MD5-хеш файла. Принимается в любом регистре,
+            сохраняется и возвращается в нижнем.
+          example: "d41d8cd98f00b204e9800998ecf8427e"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: |
+            Название угрозы. Пробелы по краям удаляются.
+            После удаления название должно содержать
+            от 1 до 255 Unicode-символов.
+          example: "Trojan.Win32.Generic"
+        description:
+          type: string
+          maxLength: 2000
+          description: |
+            Описание угрозы, не более 2000 Unicode-символов.
+            Если поле отсутствует, сохраняется пустая строка.
+          example: "Вредоносная программа, обнаруженная в файле."
+
+    ThreatUpdateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: |
+            Новое название угрозы. Пробелы по краям удаляются.
+            После удаления название должно содержать
+            от 1 до 255 Unicode-символов.
+          example: "Trojan.Win32.Generic"
+        description:
+          type: string
+          maxLength: 2000
+          description: |
+            Новое описание угрозы, не более 2000 Unicode-символов.
+            Если поле отсутствует, прежнее описание очищается.
+          example: "Уточнённое описание угрозы."
+
+    ThreatResponse:
+      type: object
+      required:
+        - md5
+        - name
+        - description
+        - created_at
+        - updated_at
+      properties:
+        md5:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+          description: MD5-хеш файла в нижнем регистре
+          example: "d41d8cd98f00b204e9800998ecf8427e"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Название угрозы без пробелов по краям
+          example: "Trojan.Win32.Generic"
+        description:
+          type: string
+          maxLength: 2000
+          description: Описание угрозы; пустая строка, если не задано
+          example: "Вредоносная программа, обнаруженная в файле."
+        created_at:
+          type: string
+          format: date-time
+          description: Время создания записи в UTC, задаётся сервером
+          example: "2026-11-04T10:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Время последнего обновления в UTC, задаётся сервером
+          example: "2026-11-04T10:00:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Человекочитаемое описание ошибки
+          example: "Threat not found"
+        details:
+          type: string
+          description: Дополнительная информация об ошибке
+          example: "No threat with the specified MD5 found"
